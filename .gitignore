@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Environment Variables & Secrets
+.env
+*.pem
+credentials.json
+service_account.json
+*.local
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Node & WhatsApp Gateway
+node_modules/
+gateway/node_modules/
+auth_session/
+gateway/auth_session/
+session/
+gateway/session/
+*.png
+gateway/qr.png
+
+# Local Runtime Data
+data/
