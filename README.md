@@ -1,90 +1,92 @@
 # Catatan Uang
 
-**Asisten pencatat pengeluaran, pemasukan, dan analisis anggaran pribadi berbasis AI langsung dari WhatsApp — terhubung otomatis ke Google Sheets.**
+**English** | [Bahasa Indonesia](README.id.md)
 
-Cukup kirim chat santai seperti `"bensin 35rb, kopi 22k"` atau `"belanja & hiburan bulan ini apa aja"`, Catatan Uang langsung memahami maksud Anda, mengkategorikan secara otomatis, menyimpannya ke Google Sheets, dan membalas laporan secara instan.
+**An AI-powered personal finance & expense tracking assistant on WhatsApp — automatically synced with Google Sheets.**
+
+Simply send natural chat messages like `"gas 35k, coffee 22k"` or `"show my shopping & entertainment breakdown this month"`, and Catatan Uang understands your intent, categorizes each item automatically, logs it to Google Sheets, and replies with clean, deterministic summaries.
 
 ---
 
-## Pilihan Penggunaan: Tinggal Pakai vs Self-Hosted
+## Choose Your Setup: Managed Service vs. Self-Hosted
 
-Proyek ini dirilis **open-source (MIT License)** untuk transparansi teknologi dan pembelajaran. Anda bisa memilih cara penggunaan yang paling sesuai:
+This project is released as **open-source (MIT License)** for full transparency and learning. Pick the option that fits you best:
 
-| Fitur | Layanan Siap Pakai (Managed) | Self-Hosted (Open Source) |
+| Feature | Managed Service (Ready to Use) | Self-Hosted (Open Source) |
 |---|---|---|
-| **Cara Mulai** | Daftar nomor WA, langsung pakai dalam hitungan menit | Setup sendiri (VPS, Python, Node.js, Apps Script) |
-| **Biaya Server / VPS** | Sudah termasuk | Sewa & kelola VPS sendiri |
-| **API Key Gemini** | Sudah disediakan | Daftar & kelola API Key sendiri |
-| **Maintenance & Update** | Otomatis diurus tim | Kelola & update manual |
-| **Cocok untuk** | Pengguna umum yang ingin simpel, tinggal chat WA | Developer / pengguna teknis |
+| **Onboarding** | Register your WhatsApp number, ready in minutes | Full manual setup (VPS, Python, Node.js, Apps Script) |
+| **Server / VPS Hosting** | Included | Bring & manage your own VPS |
+| **Gemini API Key** | Included | Bring & manage your own API key |
+| **Maintenance & Updates** | Handled automatically | Self-managed |
+| **Best For** | Everyday users who just want to chat on WhatsApp | Developers & technical users |
 
-> **Ingin langsung pakai tanpa ribet setup server, coding, atau API Key?**
-> Hubungi kami untuk layanan **Catatan Uang Siap Pakai** *(cukup daftarkan nomor WhatsApp Anda, langsung aktif)*:
-> - **Kontak / Pendaftaran:** `[Isi link WhatsApp / Landing Page Anda di sini]`
-
----
-
-## Fitur Utama (v2.7)
-
-1. **Pencatatan Multi-Transaksi (`CREATE` Batch)**
-   - Memahami bahasa sehari-hari Indonesia dan singkatan nominal (`k`, `rb`, `ribu`, `jt`, `juta`).
-   - Bisa mencatat satu atau banyak transaksi dalam satu pesan (dipisahkan baris baru, koma, atau kata hubung) dan dikirim dalam **1 batch request** ke Google Sheets.
-2. **Revisi & Hapus Kontekstual (`UPDATE` & `DELETE`)**
-   - Koreksi transaksi terakhir cukup lewat chat natural: `"yang tadi salah, harusnya 25rb"`, `"ralat bensin tadi 40k"`, atau `"hapus transaksi barusan"`.
-   - Otomatis menyinkronkan pergeseran nomor baris antara Google Sheets dan memori lokal.
-3. **Laporan Harian & Anggaran Bulanan (`REPORT`)**
-   - `"rekap hari ini"`, `"pengeluaran kemarin"`, `"rekap bulan ini"`, `"sisa anggaran"`.
-   - Menampilkan total belanja, rincian per kategori, persentase pemakaian anggaran, serta evaluasi surplus.
-4. **Breakdown Rentang Tanggal & Pencarian Histori (`QUERY`)**
-   - Mendukung rentang tanggal bebas (`start_date` s/d `end_date`), kategori, dan kata kunci:
-     - `"belanja & hiburan bulan ini apa aja"`
-     - `"breakdown kategori transportasi 7 hari terakhir"`
-     - `"kapan terakhir beli bensin?"`
-     - `"berapa kali beli kopi bulan lalu?"`
-   - Total nominal dan jumlah transaksi dihitung secara **deterministik oleh kode** (anti-halusinasi angka AI).
-5. **Short-Term Conversation Memory (Follow-up Natural)**
-   - Mengingat konteks percakapan terakhir (TTL 15 menit), sehingga Anda bisa langsung melanjutkannya dengan pesan singkat seperti `"kalau transportasi?"` atau `"breakdown apa saja"`.
-6. **Pencatatan Pemasukan Bulanan (`INCOME`)**
-   - `"gaji masuk 5jt"`, `"bonus 1jt"`, `"tambah pemasukan 500k"` — langsung terhubung ke sheet `Anggaran` dan menghitung surplus terhadap target tabungan.
-7. **Arsitektur Ringan & Tangguh**
-   - Full `async` non-blocking (`FastAPI` + `httpx.AsyncClient`).
-   - Dilengkapi *fallback regex parser* bila API LLM sedang tidak tersedia, serta *auto-verification* jika webhook mengalami timeout.
-   - Output teks murni rapi tanpa emotikon.
+> **Want to start immediately without managing servers, code, or API keys?**
+> Try the **Catatan Uang Managed Service** *(just register your WhatsApp number and start tracking)*:
+> - **Contact / Sign-up:** `[Add your WhatsApp / Landing Page link here]`
 
 ---
 
-## Arsitektur Sistem
+## Key Features (v2.7)
+
+1. **Multi-Transaction Logging (`CREATE` Batch)**
+   - Understands casual conversational language and shorthand amounts (`k`, `rb`, `ribu`, `jt`, `juta`).
+   - Splits multiple items in a single message (separated by newlines, commas, or conjunctions) and writes them in **1 batch HTTP request** to Google Sheets.
+2. **Contextual Edit & Undo (`UPDATE` & `DELETE`)**
+   - Fix or cancel recent entries naturally (e.g., `"the last one should be 25k"`, `"delete the last transaction"`).
+   - Automatically keeps spreadsheet row indices in sync with local memory when rows shift on deletion.
+3. **Daily & Monthly Budget Reports (`REPORT`)**
+   - Ask for today's summary, yesterday's spending, or monthly budget status.
+   - Displays totals, per-category usage percentages, remaining budget, and savings surplus evaluation.
+4. **Flexible Date-Range Breakdown & History Search (`QUERY`)**
+   - Supports arbitrary date ranges (`start_date` to `end_date`), category filters, and keyword search:
+     - `"shopping & entertainment breakdown this month"`
+     - `"transportation expenses last 7 days"`
+     - `"when did I last buy gas?"`
+     - `"how many times did I buy coffee last month?"`
+   - Totals and transaction counts are calculated **deterministically in code** (zero LLM arithmetic hallucinations).
+5. **Short-Term Conversation Memory (Natural Follow-Ups)**
+   - Retains the last 4–5 conversation turns (15-minute TTL) with active category/date metadata, enabling effortless follow-ups like `"what about transportation?"` or `"break it down"`.
+6. **Monthly Income Tracking (`INCOME`)**
+   - Record salary or bonuses (e.g., `"salary 5m"`, `"bonus 1m"`) directly into the `Anggaran` sheet and evaluate monthly surplus against your savings target.
+7. **Lightweight & Resilient Architecture**
+   - Fully `async` non-blocking backend (`FastAPI` + `httpx.AsyncClient`).
+   - Built-in regex fallback parser if the LLM API is unavailable, plus automatic timeout verification for webhook writes.
+   - Clean, emoji-free plain-text WhatsApp formatting.
+
+---
+
+## System Architecture
 
 ```text
-[Pengguna (WhatsApp)]
+[User (WhatsApp)]
        │
-       ▼ (Chat natural: "bensin 35k, kopi 22k" / "belanja & hiburan bulan ini apa aja")
+       ▼ (Natural text: "bensin 35k, kopi 22k" / "belanja & hiburan bulan ini apa aja")
 [WhatsApp Web Gateway — Node.js + Baileys]
        │
        ▼ (POST http://127.0.0.1:8000/api/bot-message)
 [Backend Orchestrator — Python FastAPI Async]
        │
        ├──> [Google Gemini AI (Structured Output)]
-       │       - Sadar konteks riwayat transaksi & 4 giliran chat terakhir
-       │       - Klasifikasi 7 aksi: CREATE / UPDATE / DELETE / REPORT / INCOME / QUERY / CLARIFY
-       │       - Fallback regex parser bila LLM gagal
+       │       - Context-aware: recent transactions + short-term chat turns
+       │       - 7 actions: CREATE / UPDATE / DELETE / REPORT / INCOME / QUERY / CLARIFY
+       │       - Deterministic regex fallback if LLM fails
        │
-       ├──> [Local Memory (JSON + Short-Term TTL Context)]
+       ├──> [Local Memory (JSON + 15-min TTL Chat Context)]
        │
        └──> [Google Sheets Webhook — Apps Script v2.7]
-               - Sheet "Transaksi" : Simpan batch, revisi, hapus, pencarian rentang tanggal
-               - Sheet "Anggaran"  : Rekap bulanan & pencatatan pemasukan aktual
-               - Sheet "Ringkasan" : Bulan aktif & evaluasi target tabungan
+               - Sheet "Transaksi" : Batch create, update, delete, date-range search
+               - Sheet "Anggaran"  : Monthly budget summary & actual income tracking
+               - Sheet "Ringkasan" : Active month & automated budget evaluation
        │
-       ▼ (Balasan teks rapi & terformat)
-[Pengguna (WhatsApp)]
+       ▼ (Clean formatted reply)
+[User (WhatsApp)]
 ```
 
 ---
 
-## Kategori & Personalisasi Awal (Dapat Diatur Sendiri)
+## Customizable Categories & Targets
 
-Secara default, tersedia 8 kategori umum yang bisa langsung Anda ubah melalui variabel `EXPENSE_CATEGORIES` di file `.env` dan sheet `Anggaran`:
+Out of the box, Catatan Uang includes 8 generic default categories that you can freely customize via `EXPENSE_CATEGORIES` in `.env` and your `Anggaran` sheet:
 1. `Makanan & Minuman`
 2. `Transportasi`
 3. `Hunian & Utilitas`
@@ -94,66 +96,68 @@ Secara default, tersedia 8 kategori umum yang bisa langsung Anda ubah melalui va
 7. `Kesehatan`
 8. `Lain-lain`
 
-Target tabungan dan batas anggaran bulanan per kategori juga sepenuhnya Anda tentukan sendiri di Google Sheets saat setup awal.
+All monthly category budgets and savings targets start at `0` so every user sets up their own financial plan from scratch.
 
 ---
 
-## Struktur Proyek
+## Project Structure
 
 ```text
 catatan-uang/
 ├── app/
-│   ├── config.py             # Konfigurasi environment (pydantic-settings)
-│   ├── main.py               # FastAPI routes & dispatcher aksi chat
-│   ├── models.py             # Skema Pydantic (Structured Output LLM)
-│   ├── utils.py              # Helper bersama (WIB timezone, format Rupiah, kategori)
+│   ├── config.py             # Environment settings (pydantic-settings)
+│   ├── main.py               # FastAPI routes & chat action orchestrator
+│   ├── models.py             # Pydantic schemas (LLM Structured Output)
+│   ├── utils.py              # Shared helpers (timezone, Rupiah formatting, categories)
 │   └── services/
-│       ├── memory.py         # Memori transaksi (JSON) & short-term conversation memory
-│       ├── parser.py         # Integrasi Google Gemini AI & fallback regex
-│       ├── sheets.py         # Async client Google Sheets Webhook (+ gspread fallback)
-│       └── whatsapp.py       # Formatter balasan WhatsApp deterministik
+│       ├── memory.py         # Persistent transaction memory & short-term chat context
+│       ├── parser.py         # Google Gemini AI integration & regex fallback
+│       ├── sheets.py         # Async Google Sheets Webhook client (+ gspread fallback)
+│       └── whatsapp.py       # Deterministic WhatsApp message formatters
 ├── gateway/
 │   ├── index.js              # WhatsApp Web Gateway (Baileys)
 │   └── package.json
 ├── tests/
-│   ├── test_parser.py        # Unit test parser, utilitas, & formatter
-│   └── test_endpoints.py     # Unit test API FastAPI (mocked services)
-├── google_apps_script.js     # Script Webhook Google Sheets (v2.7)
-├── requirements.txt          # Dependensi Python
-├── .env.example              # Template variabel environment
+│   ├── test_parser.py        # Parser, utility, and formatter unit tests
+│   └── test_endpoints.py     # FastAPI endpoint tests (mocked services)
+├── google_apps_script.js     # Google Sheets Webhook & 1-click setupSpreadsheet() (v2.7)
+├── requirements.txt          # Python dependencies
+├── .env.example              # Environment variable template
+├── README.md                 # English documentation (default)
+├── README.id.md              # Indonesian documentation
 └── LICENSE                   # MIT License
 ```
 
 ---
 
-## Panduan Instalasi (Self-Hosted)
+## Self-Hosted Installation Guide
 
-### Prasyarat
+### Prerequisites
 - **Python 3.10+**
 - **Node.js 20+**
-- **API Key Google Gemini** (dari Google AI Studio)
-- **Google Sheets** dengan 3 sheet: `Transaksi`, `Anggaran`, dan `Ringkasan`
+- **Google Gemini API Key** (from Google AI Studio)
+- A blank **Google Sheets** file
 
-### 1. Clone Repositori & Siapkan Environment
+### 1. Clone & Configure Environment
 ```bash
 git clone https://github.com/AfiqN/catatan-uang.git
 cd catatan-uang
 cp .env.example .env
 ```
-Edit `.env` dan isi `GEMINI_API_KEY` serta `GOOGLE_SHEET_WEBHOOK_URL`.
+Edit `.env` and fill in `GEMINI_API_KEY` and `GOOGLE_SHEET_WEBHOOK_URL`.
 
-### 2. Setup Otomatis & Deploy Google Apps Script
-Anda cukup mulai dari **Google Sheets yang benar-benar kosong**:
-1. Buat Google Sheets baru → buka **Extensions** → **Apps Script**.
-2. Salin seluruh isi file `google_apps_script.js` ke `Code.gs` lalu simpan (**Ctrl+S**).
-3. Di toolbar editor Apps Script, pilih fungsi **`setupSpreadsheet`** lalu klik **Run** (sekali saja).
-   - Script otomatis membuat 3 sheet (`Transaksi`, `Anggaran`, `Ringkasan`) lengkap dengan header dan rumus `SUMIFS`.
-   - Buka tab **`Anggaran`**, lalu sesuaikan sendiri **nama kategori** (`B11:B18`), **batas anggaran bulanan** (`C11:C18`), dan **rencana pemasukan / target tabungan** (`B55:E66`) sesuai kebutuhan Anda.
-   - Jika Anda mengubah nama kategori di sheet `Anggaran`, samakan juga daftar di variabel `EXPENSE_CATEGORIES` pada file `.env`.
-4. Klik **Deploy** → **New deployment** → pilih **Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Deploy**.
-5. Salin Web App URL ke `GOOGLE_SHEET_WEBHOOK_URL` di file `.env`.
+### 2. One-Click Google Sheets Setup & Apps Script Deployment
+Start from a **completely blank Google Sheet**:
+1. Create a new Google Sheet → open **Extensions** → **Apps Script**.
+2. Paste the entire contents of `google_apps_script.js` into `Code.gs` and save (**Ctrl+S**).
+3. In the Apps Script toolbar, select **`setupSpreadsheet`** and click **Run** (once).
+   - This automatically creates the `Transaksi`, `Anggaran`, and `Ringkasan` tabs with headers and dynamic `SUMIFS` formulas.
+   - Open the **`Anggaran`** tab and fill in your own **category names** (`B11:B18`), **monthly budgets** (`C11:C18`), and **planned income / savings targets** (`B55:E66`).
+   - If you rename categories in `Anggaran`, update `EXPENSE_CATEGORIES` in `.env` to match.
+4. Click **Deploy** → **New deployment** → **Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Deploy**.
+5. Copy the Web App URL into `GOOGLE_SHEET_WEBHOOK_URL` in `.env`.
 
-### 3. Jalankan Backend Python (FastAPI)
+### 3. Run the Python Backend (FastAPI)
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .\.venv\Scripts\activate
@@ -161,15 +165,15 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### 4. Jalankan WhatsApp Gateway (Node.js)
+### 4. Run the WhatsApp Gateway (Node.js)
 ```bash
 cd gateway
 npm install
 node index.js
 ```
-Scan QR Code yang muncul di terminal (atau file `gateway/qr.png`) melalui WhatsApp di HP (**Perangkat Tertaut / Linked Devices**).
+Scan the QR code printed in the terminal (or saved to `gateway/qr.png`) using WhatsApp on your phone (**Linked Devices**).
 
-### 5. Menjalankan Unit Test
+### 5. Run Unit Tests
 ```bash
 PYTHONPATH=. python tests/test_parser.py
 PYTHONPATH=. python tests/test_endpoints.py
@@ -177,9 +181,9 @@ PYTHONPATH=. python tests/test_endpoints.py
 
 ---
 
-## Deployment Produksi 24/7 di VPS Linux (`systemd`)
+## 24/7 Production Deployment on Linux VPS (`systemd`)
 
-Bot ini sangat ringan (total penggunaan RAM ~170 MB untuk backend + gateway), sehingga cukup dijalankan di VPS **1 vCPU, 1 GB RAM** menggunakan `systemd` (0 MB overhead RAM):
+The entire stack uses only ~170 MB RAM, running comfortably on a **1 vCPU / 1 GB RAM** VPS using native `systemd` (0 MB process manager overhead):
 
 ```ini
 # /etc/systemd/system/catatan-backend.service
@@ -217,7 +221,7 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-Aktifkan layanan:
+Enable and start both services:
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now catatan-backend catatan-gateway
@@ -225,6 +229,6 @@ sudo systemctl enable --now catatan-backend catatan-gateway
 
 ---
 
-## Lisensi
+## License
 
-Dirilis di bawah lisensi **MIT** — lihat file [LICENSE](LICENSE) untuk detail lengkap.
+Released under the **MIT License** — see [LICENSE](LICENSE) for details.
