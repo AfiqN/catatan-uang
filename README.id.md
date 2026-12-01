@@ -120,6 +120,8 @@ catatan-uang/
 ├── tests/
 │   ├── test_parser.py        # Unit test parser, utilitas, & formatter
 │   └── test_endpoints.py     # Unit test API FastAPI (mocked services)
+├── template/
+│   └── Catatan_Uang_Template.xlsx  # Template spreadsheet kosong siap impor
 ├── google_apps_script.js     # Script Webhook & setupSpreadsheet() sekali klik (v2.7)
 ├── requirements.txt          # Dependensi Python
 ├── .env.example              # Template variabel environment
@@ -146,16 +148,19 @@ cp .env.example .env
 ```
 Edit `.env` dan isi `GEMINI_API_KEY` serta `GOOGLE_SHEET_WEBHOOK_URL`.
 
-### 2. Setup Otomatis & Deploy Google Apps Script
-Anda cukup mulai dari **Google Sheets yang benar-benar kosong**:
-1. Buat Google Sheets baru → buka **Extensions** → **Apps Script**.
-2. Salin seluruh isi file `google_apps_script.js` ke `Code.gs` lalu simpan (**Ctrl+S**).
-3. Di toolbar editor Apps Script, pilih fungsi **`setupSpreadsheet`** lalu klik **Run** (sekali saja).
-   - Script otomatis membuat 3 sheet (`Transaksi`, `Anggaran`, `Ringkasan`) lengkap dengan header dan rumus `SUMIFS`.
-   - Buka tab **`Anggaran`**, lalu sesuaikan sendiri **nama kategori** (`B11:B18`), **batas anggaran bulanan** (`C11:C18`), dan **rencana pemasukan / target tabungan** (`B55:E66`) sesuai kebutuhan Anda.
-   - Jika Anda mengubah nama kategori di sheet `Anggaran`, samakan juga daftar di variabel `EXPENSE_CATEGORIES` pada file `.env`.
-4. Klik **Deploy** → **New deployment** → pilih **Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Deploy**.
-5. Salin Web App URL ke `GOOGLE_SHEET_WEBHOOK_URL` di file `.env`.
+### 2. Setup Google Sheets & Deploy Google Apps Script
+Pilih salah satu dari dua cara berikut (keduanya mulai dari anggaran `0` dan kategori bebas diubah):
+- **Opsi A (Direkomendasikan — Impor Template):**
+  1. Unduh [template/Catatan_Uang_Template.xlsx](template/Catatan_Uang_Template.xlsx).
+  2. Buka Google Sheets → **File** → **Import** → **Upload** file tersebut (sudah lengkap dengan dashboard `Ringkasan` + grafik, tabel `Anggaran`, serta validasi baris otomatis di `Transaksi`).
+- **Opsi B (Dari Sheet Kosong):**
+  1. Buat Google Sheets kosong, tempel `google_apps_script.js` di **Extensions** → **Apps Script**, lalu jalankan fungsi **`setupSpreadsheet`** sekali.
+
+Selanjutnya, sesuaikan & deploy:
+1. Buka tab **`Anggaran`**, lalu isi sendiri **nama kategori** (`B11:B18`), **batas anggaran bulanan** (`C11:C18`), dan **rencana pemasukan / target tabungan** (`B55:E66`). *(Jika mengubah nama kategori, samakan juga `EXPENSE_CATEGORIES` di `.env`.)*
+2. Buka **Extensions** → **Apps Script**, tempel `google_apps_script.js` ke `Code.gs`, lalu simpan (**Ctrl+S**).
+3. Klik **Deploy** → **New deployment** → pilih **Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Deploy**.
+4. Salin Web App URL ke `GOOGLE_SHEET_WEBHOOK_URL` di file `.env`.
 
 ### 3. Jalankan Backend Python (FastAPI)
 ```bash

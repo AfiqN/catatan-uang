@@ -120,6 +120,8 @@ catatan-uang/
 ├── tests/
 │   ├── test_parser.py        # Parser, utility, and formatter unit tests
 │   └── test_endpoints.py     # FastAPI endpoint tests (mocked services)
+├── template/
+│   └── Catatan_Uang_Template.xlsx  # Clean ready-to-import spreadsheet template
 ├── google_apps_script.js     # Google Sheets Webhook & 1-click setupSpreadsheet() (v2.7)
 ├── requirements.txt          # Python dependencies
 ├── .env.example              # Environment variable template
@@ -146,16 +148,19 @@ cp .env.example .env
 ```
 Edit `.env` and fill in `GEMINI_API_KEY` and `GOOGLE_SHEET_WEBHOOK_URL`.
 
-### 2. One-Click Google Sheets Setup & Apps Script Deployment
-Start from a **completely blank Google Sheet**:
-1. Create a new Google Sheet → open **Extensions** → **Apps Script**.
-2. Paste the entire contents of `google_apps_script.js` into `Code.gs` and save (**Ctrl+S**).
-3. In the Apps Script toolbar, select **`setupSpreadsheet`** and click **Run** (once).
-   - This automatically creates the `Transaksi`, `Anggaran`, and `Ringkasan` tabs with headers and dynamic `SUMIFS` formulas.
-   - Open the **`Anggaran`** tab and fill in your own **category names** (`B11:B18`), **monthly budgets** (`C11:C18`), and **planned income / savings targets** (`B55:E66`).
-   - If you rename categories in `Anggaran`, update `EXPENSE_CATEGORIES` in `.env` to match.
-4. Click **Deploy** → **New deployment** → **Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Deploy**.
-5. Copy the Web App URL into `GOOGLE_SHEET_WEBHOOK_URL` in `.env`.
+### 2. Google Sheets Setup & Apps Script Deployment
+Choose one of two clean starting options (both start with `0` budgets & customizable categories):
+- **Option A (Recommended — Import Template):**
+  1. Download [template/Catatan_Uang_Template.xlsx](template/Catatan_Uang_Template.xlsx).
+  2. Open Google Sheets → **File** → **Import** → **Upload** the file (already includes the `Ringkasan` dashboard + bar chart, `Anggaran` tables, and `Transaksi` row validation).
+- **Option B (From a Blank Sheet):**
+  1. Create a blank Google Sheet, paste `google_apps_script.js` into **Extensions** → **Apps Script**, then run **`setupSpreadsheet`** once.
+
+Next, personalize & deploy:
+1. Open the **`Anggaran`** tab and fill in your own **category names** (`B11:B18`), **monthly budgets** (`C11:C18`), and **planned income / savings targets** (`B55:E66`). *(If you rename categories, update `EXPENSE_CATEGORIES` in `.env` to match.)*
+2. Open **Extensions** → **Apps Script**, paste `google_apps_script.js` into `Code.gs`, and save (**Ctrl+S**).
+3. Click **Deploy** → **New deployment** → **Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Deploy**.
+4. Copy the Web App URL into `GOOGLE_SHEET_WEBHOOK_URL` in `.env`.
 
 ### 3. Run the Python Backend (FastAPI)
 ```bash
