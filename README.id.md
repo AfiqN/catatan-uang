@@ -121,7 +121,8 @@ catatan-uang/
 │   ├── test_parser.py        # Unit test parser, utilitas, & formatter
 │   └── test_endpoints.py     # Unit test API FastAPI (mocked services)
 ├── template/
-│   └── Catatan_Uang_Template.xlsx  # Template spreadsheet kosong siap impor
+│   ├── Catatan_Uang_Template.xlsx     # Template spreadsheet kosong siap impor (Bahasa Indonesia)
+│   └── Catatan_Uang_Template_EN.xlsx  # Template spreadsheet kosong siap impor (Bahasa Inggris)
 ├── google_apps_script.js     # Script Webhook & setupSpreadsheet() sekali klik (v2.7)
 ├── requirements.txt          # Dependensi Python
 ├── .env.example              # Template variabel environment
@@ -151,8 +152,10 @@ Edit `.env` dan isi `GEMINI_API_KEY` serta `GOOGLE_SHEET_WEBHOOK_URL`.
 ### 2. Setup Google Sheets & Deploy Google Apps Script
 Pilih salah satu dari dua cara berikut (keduanya mulai dari anggaran `0` dan kategori bebas diubah):
 - **Opsi A (Direkomendasikan — Impor Template):**
-  1. Unduh [template/Catatan_Uang_Template.xlsx](template/Catatan_Uang_Template.xlsx).
-  2. Buka Google Sheets → **File** → **Import** → **Upload** file tersebut (sudah lengkap dengan dashboard `Ringkasan` + grafik, tabel `Anggaran`, serta validasi baris otomatis di `Transaksi`).
+  1. Unduh template sesuai bahasa pilihan Anda:
+     - **Bahasa Indonesia:** [template/Catatan_Uang_Template.xlsx](template/Catatan_Uang_Template.xlsx)
+     - **English:** [template/Catatan_Uang_Template_EN.xlsx](template/Catatan_Uang_Template_EN.xlsx)
+  2. Buka Google Sheets → **File** → **Import** → **Upload** file tersebut (sudah lengkap dengan dashboard `Ringkasan` + grafik, tabel `Anggaran`, serta validasi baris otomatis di `Transaksi`). *(Pertahankan nama 3 tab `Ringkasan`, `Anggaran`, `Transaksi` agar kompatibel dengan Apps Script.)*
 - **Opsi B (Dari Sheet Kosong):**
   1. Buat Google Sheets kosong, tempel `google_apps_script.js` di **Extensions** → **Apps Script**, lalu jalankan fungsi **`setupSpreadsheet`** sekali.
 
