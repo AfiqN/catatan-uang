@@ -2,11 +2,18 @@ import logging
 from collections import OrderedDict
 from datetime import timedelta
 from typing import Optional, Tuple, Dict, Any
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
+from app.config import settings
 from app.models import ParsedExpense, ExpenseItem, ExpenseAction
 from app.utils import get_wib_now
+from app.security import (
+    is_sender_allowed,
+    verify_secret,
+    sanitize_user_text,
+    rate_limiter,
+)
 from app.services.parser import parse_expense_message, answer_history_query
 from app.services.sheets import sheets_service
 from app.services.memory import transaction_memory
@@ -30,7 +37,7 @@ logger = logging.getLogger("catatan-pengeluaran")
 app = FastAPI(
     title="Catatan Uang WhatsApp Bot",
     description="Backend API untuk mencatat pengeluaran via WhatsApp Gateway, LLM, dan Google Sheets",
-    version="2.7.0"
+    version="2.8.0"
 )
 
 PROCESSED_MESSAGE_IDS = OrderedDict()
@@ -393,7 +400,7 @@ async def handle_chat_action(
 async def root():
     return {
         "status": "online",
-        "service": "Catatan Uang WhatsApp Bot v2.7",
+        "service": "Catatan Uang WhatsApp Bot v2.8",
         "features": ["MULTI_TRANSACTION", "CREATE", "UPDATE", "DELETE", "REPORT", "INCOME", "QUERY", "BREAKDOWN", "CLARIFY"],
         "docs": "/docs"
     }
@@ -406,17 +413,39 @@ class BotMessageRequest(BaseModel):
 
 
 @app.post("/api/bot-message")
-async def bot_message_endpoint(payload: BotMessageRequest):
+async def bot_message_endpoint(
+    payload: BotMessageRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key")
+):
     """Endpoint pemrosesan pesan dari WhatsApp Gateway (Baileys)."""
+    if settings.internal_api_key and not verify_secret(x_api_key or "", settings.internal_api_key):
+        logger.warning("Permintaan /api/bot-message ditolak: X-API-Key tidak valid.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
+
+    if not is_sender_allowed(payload.from_number, settings.allowed_numbers):
+        logger.warning(f"Pesan dari nomor tidak terdaftar ({payload.from_number}) diabaikan.")
+        return {"status": "ignored", "reason": "unauthorized_sender"}
+
     msg_id = payload.message_id
     if msg_id and is_message_already_processed(msg_id):
         logger.info(f"Pesan ID {msg_id} sudah pernah diproses. Lewati.")
         return {"status": "skipped", "reason": "duplicate"}
 
-    logger.info(f"Menerima chat dari {payload.from_number}:\n'{payload.text}'")
+    if not rate_limiter.is_allowed(payload.from_number, settings.rate_limit_per_minute):
+        logger.warning(f"Rate limit tercapai untuk {payload.from_number}.")
+        return {
+            "status": "rate_limited",
+            "reply": "Terlalu banyak pesan dalam waktu singkat. Mohon tunggu sebentar sebelum mengirim pesan lagi."
+        }
+
+    clean_text = sanitize_user_text(payload.text, max_length=settings.max_message_length)
+    if not clean_text:
+        return {"status": "ignored", "reason": "empty_message"}
+
+    logger.info(f"Menerima chat dari {payload.from_number}:\n'{clean_text}'")
 
     reply_text, parsed = await handle_chat_action(
-        text=payload.text,
+        text=clean_text,
         from_number=payload.from_number
     )
 
@@ -433,14 +462,24 @@ class TestExpenseRequest(BaseModel):
 
 
 @app.post("/api/test-expense")
-async def test_expense_endpoint(payload: TestExpenseRequest):
+async def test_expense_endpoint(
+    payload: TestExpenseRequest,
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key")
+):
+    if not settings.enable_test_endpoint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Endpoint tidak aktif.")
+
+    if settings.internal_api_key and not verify_secret(x_api_key or "", settings.internal_api_key):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
+
+    clean_text = sanitize_user_text(payload.message, max_length=settings.max_message_length)
     reply_text, parsed = await handle_chat_action(
-        text=payload.message,
+        text=clean_text,
         from_number=payload.from_number or "test_user"
     )
 
     return {
-        "raw_message": payload.message,
+        "raw_message": clean_text,
         "parsed": parsed.model_dump(),
         "preview_reply": reply_text
     }

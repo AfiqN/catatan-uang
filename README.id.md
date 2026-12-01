@@ -48,10 +48,10 @@ Proyek ini dirilis **open-source (MIT License)** untuk transparansi teknologi da
    - Mengingat konteks percakapan terakhir (TTL 15 menit), sehingga Anda bisa langsung melanjutkannya dengan pesan singkat seperti `"kalau transportasi?"` atau `"breakdown apa saja"`.
 6. **Pencatatan Pemasukan Bulanan (`INCOME`)**
    - `"gaji masuk 5jt"`, `"bonus 1jt"`, `"tambah pemasukan 500k"` — langsung terhubung ke sheet `Anggaran` dan menghitung surplus terhadap target tabungan.
-7. **Arsitektur Ringan & Tangguh**
+7. **Arsitektur Ringan, Tangguh & Terlindungi (*Security Hardened*)**
    - Full `async` non-blocking (`FastAPI` + `httpx.AsyncClient`).
+   - Lapisan **keamanan bawaan**: whitelist nomor pengirim (`ALLOWED_NUMBERS`), rate limiter per pengirim, batas panjang pesan, autentikasi internal `X-API-Key`, verifikasi `WEBHOOK_SECRET` di Apps Script, proteksi *prompt injection* + validasi output LLM, serta sanitasi *Spreadsheet Formula Injection*.
    - Dilengkapi *fallback regex parser* bila API LLM sedang tidak tersedia, serta *auto-verification* jika webhook mengalami timeout.
-   - Output teks murni rapi tanpa emotikon.
 
 ---
 

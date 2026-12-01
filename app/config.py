@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     expense_categories: str = DEFAULT_CATEGORIES_CSV
     default_savings_target: int = 0
 
+    # Keamanan & Anti-Abuse
+    allowed_numbers: str = ""
+    webhook_secret: str = ""
+    internal_api_key: str = ""
+    enable_test_endpoint: bool = False
+    rate_limit_per_minute: int = 20
+    max_message_length: int = 1000
+
     # Server
     host: str = "127.0.0.1"
     port: int = 8000

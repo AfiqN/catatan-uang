@@ -48,10 +48,10 @@ This project is released as **open-source (MIT License)** for full transparency 
    - Retains the last 4–5 conversation turns (15-minute TTL) with active category/date metadata, enabling effortless follow-ups like `"what about transportation?"` or `"break it down"`.
 6. **Monthly Income Tracking (`INCOME`)**
    - Record salary or bonuses (e.g., `"salary 5m"`, `"bonus 1m"`) directly into the `Anggaran` sheet and evaluate monthly surplus against your savings target.
-7. **Lightweight & Resilient Architecture**
+7. **Lightweight, Resilient & Security-Hardened Architecture**
    - Fully `async` non-blocking backend (`FastAPI` + `httpx.AsyncClient`).
-   - Built-in regex fallback parser if the LLM API is unavailable, plus automatic timeout verification for webhook writes.
-   - Clean, emoji-free plain-text WhatsApp formatting.
+   - Built-in **security controls**: sender allowlist (`ALLOWED_NUMBERS`), per-sender rate limiting, message length cap, `X-API-Key` internal auth, Apps Script `WEBHOOK_SECRET` verification, anti-prompt-injection XML delimiters + LLM output validation, and Spreadsheet Formula Injection sanitization.
+   - Regex fallback parser if the LLM API is unavailable, plus automatic timeout verification for webhook writes.
 
 ---
 

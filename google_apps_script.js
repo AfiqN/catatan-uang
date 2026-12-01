@@ -1,5 +1,5 @@
 /**
- * Google Apps Script Webhook untuk Catatan Pengeluaran WhatsApp Bot v2.7
+ * Google Apps Script Webhook untuk Catatan Uang WhatsApp Bot v2.8
  * Mendukung:
  * 1. CREATE : Menambah 1 atau banyak transaksi sekaligus ke baris kosong pertama (batch 1 request)
  * 2. UPDATE : Merevisi transaksi pada baris target
@@ -8,10 +8,10 @@
  * 5. INCOME : Mencatat pemasukan/gaji bulanan ke tab Anggaran (kolom D baris 55-66)
  * 6. SEARCH : Mencari histori/breakdown transaksi berdasarkan rentang tanggal (start_date/end_date), kategori, atau kata kunci
  *
- * Changelog v2.7:
- * - Menambahkan dukungan rentang tanggal (start_date & end_date) pada aksi SEARCH/QUERY.
- * - Menghitung total_count & total_amount akurat dari seluruh baris cocok (tidak terpotong limit).
- * - Menyertakan daftar transactions pada REPORT bulanan ketika filter kategori diberikan.
+ * Changelog v2.8:
+ * - Menambahkan sanitasi anti Spreadsheet Formula Injection (sanitizeCell).
+ * - Menambahkan verifikasi shared secret opsional via Script Properties (WEBHOOK_SECRET).
+ * - Menyertakan fungsi setupSpreadsheet() sekali klik untuk inisialisasi Google Sheets kosong.
  */
 
 function normalizeDateStr(val, timeZone) {
@@ -40,9 +40,39 @@ function parseAmount(val) {
   return Number(clean) || 0;
 }
 
+/**
+ * Mencegah Spreadsheet Formula Injection (=, +, -, @, tab, CR).
+ */
+function sanitizeCell(val) {
+  if (val === null || val === undefined) return "";
+  var s = String(val);
+  var trimmed = s.replace(/^\s+/, "");
+  if (trimmed.length > 0 && /^[=+\-@\t\r]/.test(trimmed)) {
+    return "'" + s;
+  }
+  return s;
+}
+
+/**
+ * Verifikasi shared secret dari Script Properties (Project Settings -> Script Properties -> WEBHOOK_SECRET).
+ * Jika WEBHOOK_SECRET tidak diset di Script Properties, verifikasi dilewati (mode kompatibilitas awal).
+ */
+function isWebhookAuthorized(data) {
+  var expected = PropertiesService.getScriptProperties().getProperty("WEBHOOK_SECRET");
+  if (!expected) return true;
+  return data && typeof data.secret === "string" && data.secret === expected;
+}
+
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
+    if (!isWebhookAuthorized(data)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: "error",
+        message: "Unauthorized webhook request."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName("Transaksi");
     var action = (data.action || "CREATE").toUpperCase();
@@ -68,12 +98,12 @@ function doPost(e) {
         var r = [
           itm.timestamp || Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"),
           itm.date || Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd"),
-          itm.item || "-",
-          itm.category || "Lain-lain",
+          sanitizeCell(itm.item || "-"),
+          sanitizeCell(itm.category || "Lain-lain"),
           parseAmount(itm.amount),
-          itm.notes || "",
-          itm.raw_text || data.raw_text || "",
-          itm.sender || data.sender || ""
+          sanitizeCell(itm.notes || ""),
+          sanitizeCell(itm.raw_text || data.raw_text || ""),
+          sanitizeCell(itm.sender || data.sender || "")
         ];
         rows.push(r);
         assignedRows.push(startRow + k);
@@ -107,12 +137,12 @@ function doPost(e) {
       var updatedRow = [
         data.timestamp || currentValues[0],
         data.date || currentValues[1],
-        (data.item !== undefined && data.item !== "") ? data.item : currentValues[2],
-        (data.category !== undefined && data.category !== "") ? data.category : currentValues[3],
+        (data.item !== undefined && data.item !== "") ? sanitizeCell(data.item) : currentValues[2],
+        (data.category !== undefined && data.category !== "") ? sanitizeCell(data.category) : currentValues[3],
         newAmount,
-        data.notes !== undefined ? data.notes : currentValues[5],
-        data.raw_text || currentValues[6],
-        data.sender || currentValues[7]
+        data.notes !== undefined ? sanitizeCell(data.notes) : currentValues[5],
+        data.raw_text ? sanitizeCell(data.raw_text) : currentValues[6],
+        data.sender ? sanitizeCell(data.sender) : currentValues[7]
       ];
       
       sheet.getRange(targetRow, 1, 1, 8).setValues([updatedRow]);
@@ -531,7 +561,7 @@ function doPost(e) {
 }
 
 function doGet(e) {
-  return ContentService.createTextOutput("Google Sheets Webhook Aktif (Catatan Uang v2.7 - Multi-Transaksi, Laporan, Pemasukan & Breakdown Rentang Tanggal)!");
+  return ContentService.createTextOutput("Google Sheets Webhook Aktif (Catatan Uang v2.8 Security Hardened - Multi-Transaksi, Laporan, Pemasukan & Breakdown Rentang Tanggal)!");
 }
 
 /**

@@ -9,8 +9,16 @@ import httpx
 from app.config import settings
 from app.models import ExpenseItem
 from app.utils import get_wib_now
+from app.security import sanitize_spreadsheet_cell
 
 logger = logging.getLogger(__name__)
+
+
+def _with_webhook_secret(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Menyertakan shared secret webhook bila dikonfigurasi di .env."""
+    if settings.webhook_secret:
+        payload["secret"] = settings.webhook_secret
+    return payload
 
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
@@ -56,6 +64,7 @@ class GoogleSheetsService:
             return False, []
 
         now_str = get_wib_now().strftime("%Y-%m-%d %H:%M:%S")
+        safe_raw = sanitize_spreadsheet_cell(raw_text)
 
         # 1. Apps Script Webhook (Batch 1 HTTP request)
         if settings.google_sheet_webhook_url:
@@ -63,21 +72,21 @@ class GoogleSheetsService:
                 {
                     "timestamp": now_str,
                     "date": itm.date,
-                    "item": itm.item,
+                    "item": sanitize_spreadsheet_cell(itm.item),
                     "category": itm.category,
                     "amount": itm.amount,
-                    "notes": itm.notes or "",
-                    "raw_text": raw_text,
+                    "notes": sanitize_spreadsheet_cell(itm.notes or ""),
+                    "raw_text": safe_raw,
                     "sender": sender_number,
                 }
                 for itm in items
             ]
-            payload = {
+            payload = _with_webhook_secret({
                 "action": "CREATE",
                 "items": batch_items,
-                "raw_text": raw_text,
+                "raw_text": safe_raw,
                 "sender": sender_number,
-            }
+            })
             try:
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
@@ -162,21 +171,24 @@ class GoogleSheetsService:
     ) -> Tuple[bool, Optional[int]]:
         """Memperbarui 1 transaksi pada target_row (action: UPDATE)."""
         now_str = get_wib_now().strftime("%Y-%m-%d %H:%M:%S")
+        safe_item = sanitize_spreadsheet_cell(item.item)
+        safe_notes = sanitize_spreadsheet_cell(item.notes or "")
+        safe_raw = sanitize_spreadsheet_cell(raw_text)
 
         if settings.google_sheet_webhook_url:
             try:
-                payload = {
+                payload = _with_webhook_secret({
                     "action": "UPDATE",
                     "target_row": target_row,
                     "timestamp": now_str,
                     "date": item.date,
-                    "item": item.item,
+                    "item": safe_item,
                     "category": item.category,
                     "amount": item.amount,
-                    "notes": item.notes or "",
-                    "raw_text": raw_text,
+                    "notes": safe_notes,
+                    "raw_text": safe_raw,
                     "sender": sender_number
-                }
+                })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
                     if resp.status_code in [200, 201]:
@@ -222,12 +234,12 @@ class GoogleSheetsService:
 
         if settings.google_sheet_webhook_url:
             try:
-                payload = {
+                payload = _with_webhook_secret({
                     "action": "DELETE",
                     "target_rows": target_rows,
                     "target_row": target_rows[0],
                     "sender": sender_number
-                }
+                })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
                     if resp.status_code in [200, 201]:
@@ -270,12 +282,12 @@ class GoogleSheetsService:
         """Mengambil data rekap/laporan harian atau bulanan dari Google Sheets."""
         if settings.google_sheet_webhook_url:
             try:
-                payload = {
+                payload = _with_webhook_secret({
                     "action": "REPORT",
                     "period": period,
                     "target_date": target_date,
                     "category": category
-                }
+                })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
                     if resp.status_code in [200, 201]:
@@ -303,16 +315,16 @@ class GoogleSheetsService:
 
         if settings.google_sheet_webhook_url:
             try:
-                payload = {
+                payload = _with_webhook_secret({
                     "action": "INCOME",
                     "amount": amount,
-                    "item": item,
+                    "item": sanitize_spreadsheet_cell(item),
                     "date": date or now_wib.strftime("%Y-%m-%d"),
                     "mode": mode,
-                    "raw_text": raw_text,
+                    "raw_text": sanitize_spreadsheet_cell(raw_text),
                     "sender": sender_number,
                     "timestamp": now_str
-                }
+                })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
                     if resp.status_code in [200, 201]:
@@ -347,7 +359,7 @@ class GoogleSheetsService:
         """
         if settings.google_sheet_webhook_url:
             try:
-                payload = {
+                payload = _with_webhook_secret({
                     "action": "SEARCH",
                     "query": query or "",
                     "target_date": target_date,
@@ -355,7 +367,7 @@ class GoogleSheetsService:
                     "end_date": end_date,
                     "category": category,
                     "limit": limit
-                }
+                })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
                     if resp.status_code in [200, 201]:
