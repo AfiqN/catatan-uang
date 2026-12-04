@@ -273,44 +273,8 @@ function doPost(e) {
       else if (period === "this_month" || period === "month" || period === "budget") {
         var anggaranSheet = ss.getSheetByName("Anggaran");
         var ringkasanSheet = ss.getSheetByName("Ringkasan");
-        
-        var catValues = anggaranSheet.getRange("B11:H18").getValues();
-        var categoriesData = [];
-        
-        for (var c = 0; c < catValues.length; c++) {
-          var cRow = catValues[c];
-          var cName = String(cRow[0]);
-          var cBudget = parseAmount(cRow[1]);
-          var cActual = parseAmount(cRow[2]);
-          var cRemaining = (typeof cRow[3] === "number") ? cRow[3] : (cBudget - cActual);
-          var cPercent = (typeof cRow[4] === "number") ? Math.round(cRow[4] * 100) : (cBudget > 0 ? Math.round((cActual / cBudget) * 100) : 0);
-          var cStatus = String(cRow[6] || "");
-          
-          if (filterCat && cName.toLowerCase().indexOf(filterCat) === -1) {
-            continue;
-          }
-          
-          categoriesData.push({
-            category: cName,
-            budget: cBudget,
-            actual: cActual,
-            remaining: cRemaining,
-            percent: cPercent,
-            status: cStatus
-          });
-        }
-        
-        var totalBudget = parseAmount(anggaranSheet.getRange("C20").getValue());
-        var totalActual = parseAmount(anggaranSheet.getRange("D20").getValue());
-        var totalRemaining = parseAmount(anggaranSheet.getRange("E20").getValue()) || (totalBudget - totalActual);
-        var totalPercent = totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0;
-        
-        var actualIncome = parseAmount(anggaranSheet.getRange("E5").getValue());
-        var planIncome = parseAmount(anggaranSheet.getRange("C5").getValue());
-        var targetTabungan = parseAmount(anggaranSheet.getRange("G5").getValue());
-        var monthlySurplus = actualIncome > 0 ? (actualIncome - totalActual) : null;
-        
-        var evalText = ringkasanSheet ? ringkasanSheet.getRange("B11").getValue() : "";
+        var monthNamesId = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+
         var activeMonthVal = ringkasanSheet ? ringkasanSheet.getRange("C4").getValue() : "";
         var activeMonthText = "Bulan Ini";
         var activeMonthPrefix = Utilities.formatDate(new Date(), ssTz, "yyyy-MM");
@@ -319,9 +283,135 @@ function doPost(e) {
           activeMonthPrefix = Utilities.formatDate(activeMonthVal, "Asia/Jakarta", "yyyy-MM");
         }
 
-        // Jika filter kategori diberikan pada REPORT bulanan, sertakan juga daftar item transaksinya
+        var reqMonth = (data.target_month && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(data.target_month).trim()))
+          ? String(data.target_month).trim()
+          : null;
+        var effectivePrefix = reqMonth || activeMonthPrefix;
+        var categoriesData = [];
         var catTxList = [];
-        if (filterCat) {
+        var totalBudget = 0;
+        var totalActual = 0;
+        var totalRemaining = 0;
+        var totalPercent = 0;
+        var actualIncome = 0;
+        var planIncome = 0;
+        var targetTabungan = 0;
+        var monthlySurplus = null;
+        var evalText = "";
+        var effectiveMonthText = activeMonthText;
+
+        if (!reqMonth || reqMonth === activeMonthPrefix) {
+          var catValues = anggaranSheet.getRange("B11:H18").getValues();
+          for (var c = 0; c < catValues.length; c++) {
+            var cRow = catValues[c];
+            var cName = String(cRow[0]);
+            var cBudget = parseAmount(cRow[1]);
+            var cActual = parseAmount(cRow[2]);
+            var cRemaining = (typeof cRow[3] === "number") ? cRow[3] : (cBudget - cActual);
+            var cPercent = (typeof cRow[4] === "number") ? Math.round(cRow[4] * 100) : (cBudget > 0 ? Math.round((cActual / cBudget) * 100) : 0);
+            var cStatus = String(cRow[6] || "");
+
+            if (filterCat && cName.toLowerCase().indexOf(filterCat) === -1) {
+              continue;
+            }
+
+            categoriesData.push({
+              category: cName,
+              budget: cBudget,
+              actual: cActual,
+              remaining: cRemaining,
+              percent: cPercent,
+              status: cStatus
+            });
+          }
+
+          totalBudget = parseAmount(anggaranSheet.getRange("C20").getValue());
+          totalActual = parseAmount(anggaranSheet.getRange("D20").getValue());
+          totalRemaining = parseAmount(anggaranSheet.getRange("E20").getValue()) || (totalBudget - totalActual);
+          totalPercent = totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0;
+
+          actualIncome = parseAmount(anggaranSheet.getRange("E5").getValue());
+          planIncome = parseAmount(anggaranSheet.getRange("C5").getValue());
+          targetTabungan = parseAmount(anggaranSheet.getRange("G5").getValue());
+          monthlySurplus = actualIncome > 0 ? (actualIncome - totalActual) : null;
+          evalText = ringkasanSheet ? ringkasanSheet.getRange("B11").getValue() : "";
+        } else {
+          // Hitung langsung dari tab Transaksi + tabel Anggaran B55:E66 untuk bulan target
+          var partsM = effectivePrefix.split("-");
+          var tgtYear = Number(partsM[0]);
+          var tgtMonthIdx = Number(partsM[1]) - 1;
+          effectiveMonthText = monthNamesId[tgtMonthIdx] + " " + tgtYear;
+
+          var actualByCat = {};
+          var txLastRowM = sheet.getLastRow();
+          if (txLastRowM >= 6) {
+            var txDataM = sheet.getRange("A6:H" + txLastRowM).getValues();
+            for (var tm = txDataM.length - 1; tm >= 0; tm--) {
+              var mRow = txDataM[tm];
+              if (!mRow[0] && !mRow[1] && !mRow[2]) continue;
+              var mdB = normalizeDateStr(mRow[1], ssTz);
+              var mdA = normalizeDateStr(mRow[0], ssTz);
+              var mtDate = mdB ? mdB : mdA;
+              if (mtDate && mtDate.indexOf(effectivePrefix) === 0) {
+                var mtCat = String(mRow[3] || "Lain-lain");
+                var mtAmt = parseAmount(mRow[4]);
+                actualByCat[mtCat] = (actualByCat[mtCat] || 0) + mtAmt;
+                if (filterCat && mtCat.toLowerCase().indexOf(filterCat) !== -1) {
+                  catTxList.push({
+                    row: 6 + tm,
+                    date: mtDate,
+                    item: String(mRow[2] || "-"),
+                    category: mtCat,
+                    amount: mtAmt,
+                    notes: String(mRow[5] || "")
+                  });
+                }
+              }
+            }
+          }
+
+          var budgetRows = anggaranSheet.getRange("B11:C18").getValues();
+          for (var bc = 0; bc < budgetRows.length; bc++) {
+            var bName = String(budgetRows[bc][0] || "");
+            if (!bName) continue;
+            var bBudget = parseAmount(budgetRows[bc][1]);
+            var bActual = actualByCat[bName] || 0;
+            if (filterCat && bName.toLowerCase().indexOf(filterCat) === -1) {
+              continue;
+            }
+            categoriesData.push({
+              category: bName,
+              budget: bBudget,
+              actual: bActual,
+              remaining: bBudget - bActual,
+              percent: bBudget > 0 ? Math.round((bActual / bBudget) * 100) : 0,
+              status: ""
+            });
+            totalBudget += bBudget;
+            totalActual += bActual;
+          }
+          totalRemaining = totalBudget - totalActual;
+          totalPercent = totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0;
+
+          var incRows = anggaranSheet.getRange("B55:E66").getValues();
+          for (var ir = 0; ir < incRows.length; ir++) {
+            var mVal = incRows[ir][0];
+            if (mVal) {
+              var md = (mVal instanceof Date) ? mVal : new Date(mVal);
+              if (!isNaN(md.getTime()) && Utilities.formatDate(md, ssTz, "yyyy-MM") === effectivePrefix) {
+                planIncome = parseAmount(incRows[ir][1]);
+                actualIncome = parseAmount(incRows[ir][2]);
+                targetTabungan = parseAmount(incRows[ir][3]);
+                break;
+              }
+            }
+          }
+          monthlySurplus = actualIncome > 0 ? (actualIncome - totalActual) : null;
+          evalText = "Dihitung dari catatan transaksi " + effectiveMonthText + ".";
+        }
+
+        // Jika filter kategori diberikan saat membaca tab aktif, sertakan juga daftar item transaksinya
+        if (filterCat && (!reqMonth || reqMonth === activeMonthPrefix)) {
           var txLastRow = sheet.getLastRow();
           if (txLastRow >= 6) {
             var txData = sheet.getRange("A6:H" + txLastRow).getValues();
@@ -332,7 +422,7 @@ function doPost(e) {
               var dA = normalizeDateStr(tRow[0], ssTz);
               var tDate = dB ? dB : dA;
               var tCat = String(tRow[3] || "");
-              if (tDate && tDate.indexOf(activeMonthPrefix) === 0 && tCat.toLowerCase().indexOf(filterCat) !== -1) {
+              if (tDate && tDate.indexOf(effectivePrefix) === 0 && tCat.toLowerCase().indexOf(filterCat) !== -1) {
                 catTxList.push({
                   row: 6 + ti,
                   date: tDate,
@@ -350,7 +440,8 @@ function doPost(e) {
           status: "success",
           action: "REPORT",
           report_type: "monthly",
-          month_name: activeMonthText,
+          month_prefix: effectivePrefix,
+          month_name: effectiveMonthText,
           total_budget: totalBudget,
           total_actual: totalActual,
           total_remaining: totalRemaining,
@@ -488,9 +579,9 @@ function doPost(e) {
             continue;
           }
           
-          // Filter kata kunci pencarian
+          // Filter kata kunci pencarian (hanya pada item, kategori, dan catatan agar pesan multi-item di raw_text tidak mencemari item lain)
           if (query) {
-            var combinedText = (itm + " " + cat + " " + notes + " " + raw).toLowerCase();
+            var combinedText = (itm + " " + cat + " " + notes).toLowerCase();
             var stopWords = ["kapan", "terakhir", "saya", "beli", "ada", "pernah", "catatan", "riwayat", "berapa", "kali", "isi", "pengeluaran", "transaksi", "ya", "sih", "kah", "dong", "aja", "apa", "saja", "breakdown", "list", "rincian", "detail"];
             var rawWords = query.split(/\s+/);
             var searchTerms = [];
@@ -504,10 +595,10 @@ function doPost(e) {
               searchTerms = [query];
             }
             
-            var isMatched = false;
+            var isMatched = true;
             for (var t = 0; t < searchTerms.length; t++) {
-              if (combinedText.indexOf(searchTerms[t]) !== -1) {
-                isMatched = true;
+              if (combinedText.indexOf(searchTerms[t]) === -1) {
+                isMatched = false;
                 break;
               }
             }
