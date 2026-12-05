@@ -1,8 +1,9 @@
 from unittest.mock import AsyncMock, patch
+
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import ParsedExpense, ExpenseAction
+from app.models import ExpenseAction, ParsedExpense
 from app.services.memory import transaction_memory
 
 client = TestClient(app)
@@ -38,8 +39,8 @@ def test_query_breakdown_endpoint_with_mocked_services():
         ],
     }
 
-    with patch("app.main.parse_expense_message", new=AsyncMock(return_value=mock_parsed)), \
-         patch("app.main.sheets_service.search_history", new=AsyncMock(return_value=mock_search_res)):
+    with patch("app.services.chat.parse_expense_message", new=AsyncMock(return_value=mock_parsed)), \
+         patch("app.services.chat.sheets_service.search_history", new=AsyncMock(return_value=mock_search_res)):
         resp = client.post(
             "/api/bot-message",
             json={

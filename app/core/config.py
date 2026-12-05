@@ -1,6 +1,6 @@
-from typing import Optional, List
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import List, Optional
 
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_CATEGORIES_CSV = (
     "Makanan & Minuman,"

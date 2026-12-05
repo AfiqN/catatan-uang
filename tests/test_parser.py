@@ -1,7 +1,7 @@
+from app.core.utils import format_rupiah, strip_emojis
 from app.models import ExpenseAction
 from app.services.parser import _fallback_regex_parser
 from app.services.whatsapp import format_query_breakdown
-from app.utils import format_rupiah, strip_emojis
 
 
 def test_utils():

@@ -1,9 +1,9 @@
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
 from zoneinfo import ZoneInfo
 
-from app.config import settings
+from app.core.config import settings
 
 CATEGORIES: List[str] = settings.category_list
 

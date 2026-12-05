@@ -105,11 +105,16 @@ Target tabungan dan batas anggaran bulanan per kategori juga sepenuhnya Anda ten
 ```text
 catatan-uang/
 ├── app/
-│   ├── config.py             # Konfigurasi environment (pydantic-settings)
-│   ├── main.py               # FastAPI routes & dispatcher aksi chat
+│   ├── main.py               # Titik masuk FastAPI
 │   ├── models.py             # Skema Pydantic (Structured Output LLM)
-│   ├── utils.py              # Helper bersama (WIB timezone, format Rupiah, kategori)
+│   ├── core/
+│   │   ├── config.py         # Konfigurasi environment
+│   │   ├── security.py       # Autentikasi, batas laju, dan validasi input
+│   │   └── utils.py          # Fungsi waktu, format Rupiah, dan kategori
+│   ├── routes/
+│   │   └── bot.py            # Status layanan dan penerimaan pesan WhatsApp
 │   └── services/
+│       ├── chat.py           # Menjalankan aksi pengguna dan alur transaksi
 │       ├── memory.py         # Memori transaksi (JSON) & short-term conversation memory
 │       ├── parser.py         # Integrasi Google Gemini AI & fallback regex
 │       ├── sheets.py         # Async client Google Sheets Webhook (+ gspread fallback)

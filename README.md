@@ -105,11 +105,16 @@ All monthly category budgets and savings targets start at `0` so every user sets
 ```text
 catatan-uang/
 ├── app/
-│   ├── config.py             # Environment settings (pydantic-settings)
-│   ├── main.py               # FastAPI routes & chat action orchestrator
+│   ├── main.py               # FastAPI entry point
 │   ├── models.py             # Pydantic schemas (LLM Structured Output)
-│   ├── utils.py              # Shared helpers (timezone, Rupiah formatting, categories)
+│   ├── core/
+│   │   ├── config.py         # Environment settings
+│   │   ├── security.py       # Auth, rate limits, and input validation
+│   │   └── utils.py          # Shared helpers for time, currency, and categories
+│   ├── routes/
+│   │   └── bot.py            # Health check and WhatsApp message endpoints
 │   └── services/
+│       ├── chat.py           # Chat actions and transaction flow
 │       ├── memory.py         # Persistent transaction memory & short-term chat context
 │       ├── parser.py         # Google Gemini AI integration & regex fallback
 │       ├── sheets.py         # Async Google Sheets Webhook client (+ gspread fallback)

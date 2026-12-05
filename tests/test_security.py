@@ -1,18 +1,19 @@
 from unittest.mock import AsyncMock, patch
+
 from fastapi.testclient import TestClient
 
-from app.main import app
-from app.models import ParsedExpense, ExpenseItem, ExpenseAction
-from app.utils import CATEGORIES
-from app.security import (
+from app.core.security import (
+    RateLimiter,
+    is_sender_allowed,
+    rate_limiter,
     sanitize_spreadsheet_cell,
     sanitize_user_text,
-    is_sender_allowed,
-    verify_secret,
     validate_and_sanitize_parsed,
-    RateLimiter,
-    rate_limiter,
+    verify_secret,
 )
+from app.core.utils import CATEGORIES
+from app.main import app
+from app.models import ExpenseAction, ExpenseItem, ParsedExpense
 
 client = TestClient(app)
 
@@ -95,9 +96,9 @@ def test_rate_limiter():
 
 def test_endpoint_security_controls():
     rate_limiter.reset()
-    with patch("app.main.settings.internal_api_key", "super-secret-key"), \
-         patch("app.main.settings.allowed_numbers", "6281234567890"), \
-         patch("app.main.settings.enable_test_endpoint", False):
+    with patch("app.core.config.settings.internal_api_key", "super-secret-key"), \
+         patch("app.core.config.settings.allowed_numbers", "6281234567890"), \
+         patch("app.core.config.settings.enable_test_endpoint", False):
 
         # 1. Missing X-API-Key -> 401
         r1 = client.post("/api/bot-message", json={"from_number": "6281234567890", "text": "halo"})
