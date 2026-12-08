@@ -11,6 +11,7 @@ from app.models import ExpenseAction, ParsedExpense
 logger = logging.getLogger(__name__)
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ISO_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -158,11 +159,15 @@ def validate_and_sanitize_parsed(
             matched = next((c for c in valid_categories if cat_key in c.lower()), None)
             parsed.report_category = matched
 
-    # 3. Validasi tanggal query
+    # 3. Validasi tanggal query & bulan laporan
     for field_name in ("query_date", "query_start_date", "query_end_date"):
         val = getattr(parsed, field_name, None)
         if val and not _ISO_DATE_RE.match(val.strip()):
             setattr(parsed, field_name, None)
+
+    if parsed.report_month:
+        val = parsed.report_month.strip()
+        parsed.report_month = val if _ISO_MONTH_RE.match(val) else None
 
     if parsed.query_keyword:
         parsed.query_keyword = strip_emojis(parsed.query_keyword)[:100]

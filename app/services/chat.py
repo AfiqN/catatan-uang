@@ -1,11 +1,12 @@
 from datetime import timedelta
 from typing import Any, Dict, Optional, Tuple
 
-from app.core.utils import get_wib_now
+from app.core.utils import get_wib_now, month_date_range, parse_month_name_to_ym
 from app.models import ExpenseAction, ExpenseItem, ParsedExpense
+from app.services.parser import answer_history_query, parse_expense_message
 
 from .memory import transaction_memory
-from .parser import answer_history_query, parse_expense_message
+from .reports import _build_monthly_report_from_transactions
 from .sheets import sheets_service
 from .whatsapp import (
     format_clarification_message,
@@ -196,22 +197,47 @@ async def handle_chat_action(
         if period == "yesterday":
             target_date = (now_wib - timedelta(days=1)).strftime("%Y-%m-%d")
 
+        is_monthly = period in ("this_month", "month", "budget")
+        requested_month = (parsed.report_month or now_wib.strftime("%Y-%m")) if is_monthly else None
+
         report_data = await sheets_service.get_report(
             period=period,
             target_date=target_date,
-            category=parsed.report_category
+            category=parsed.report_category,
+            target_month=requested_month,
         )
 
         meta: Dict[str, Any] = {
             "action": "REPORT",
             "category": parsed.report_category,
         }
-        if period == "this_month":
-            meta["start_date"] = now_wib.strftime("%Y-%m-01")
-            meta["end_date"] = now_wib.strftime("%Y-%m-%d")
+        if is_monthly and requested_month:
+            m_start, m_end = month_date_range(requested_month)
+            meta["start_date"] = m_start
+            meta["end_date"] = min(m_end, now_wib.strftime("%Y-%m-%d")) if requested_month == now_wib.strftime("%Y-%m") else m_end
         else:
             meta["start_date"] = target_date
             meta["end_date"] = target_date
+
+        if is_monthly and requested_month:
+            returned_ym = None
+            if report_data and report_data.get("status") == "success":
+                returned_ym = report_data.get("month_prefix") or parse_month_name_to_ym(
+                    str(report_data.get("month_name", ""))
+                )
+            if not report_data or report_data.get("status") != "success" or (returned_ym and returned_ym != requested_month):
+                search_res = await sheets_service.search_history(
+                    start_date=m_start,
+                    end_date=m_end,
+                    limit=500,
+                )
+                if search_res and search_res.get("status") == "success":
+                    report_data = _build_monthly_report_from_transactions(
+                        requested_ym=requested_month,
+                        transactions=search_res.get("transactions", []),
+                        budget_template=report_data if (report_data and report_data.get("status") == "success") else None,
+                        category_filter=parsed.report_category,
+                    )
 
         if report_data and report_data.get("status") == "success":
             if report_data.get("report_type") == "monthly":
@@ -250,7 +276,7 @@ async def handle_chat_action(
     elif parsed.action == ExpenseAction.INCOME:
         if not parsed.items:
             reply = format_clarification_message(
-                "Nominal pemasukan belum terbaca. Contoh pengisian: 'gaji masuk 5jt' atau 'pemasukan 5 juta'."
+                "Nominal pemasukan belum terbaca. Contoh pengisian: 'gaji masuk 9jt' atau 'pemasukan 10 juta'."
             )
             return reply, parsed
 

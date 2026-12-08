@@ -57,6 +57,10 @@ class ParsedExpense(BaseModel):
         default=None,
         description="Periode laporan jika action adalah REPORT: 'today', 'yesterday', 'this_month', atau 'custom'"
     )
+    report_month: Optional[str] = Field(
+        default=None,
+        description="Bulan spesifik dalam format YYYY-MM jika action adalah REPORT bulanan (contoh '2026-12' atau '2026-11')"
+    )
     report_category: Optional[str] = Field(
         default=None,
         description="Nama kategori resmi jika pengguna memfilter kategori tertentu pada REPORT atau QUERY"

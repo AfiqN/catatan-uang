@@ -28,6 +28,40 @@ SCOPES = [
 
 SHEETS_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
+_SEARCH_STOPWORDS = frozenset({
+    "kapan", "terakhir", "saya", "beli", "ada", "pernah", "catatan", "riwayat",
+    "berapa", "kali", "isi", "pengeluaran", "transaksi", "ya", "sih", "kah",
+    "dong", "aja", "apa", "saja", "breakdown", "list", "rincian", "detail",
+})
+
+
+def filter_transactions_by_query(
+    transactions: List[Dict[str, Any]],
+    query: str
+) -> List[Dict[str, Any]]:
+    """
+    Memfilter transaksi berdasarkan kecocokan kata kunci pada item, kategori, dan catatan
+    (tidak mencocokkan raw_text gabungan multi-transaksi agar baris lain tidak ikut terbawa).
+    """
+    q = (query or "").lower().strip()
+    if not q:
+        return transactions
+
+    terms = [w.strip() for w in q.split() if w.strip() and w.strip() not in _SEARCH_STOPWORDS and len(w.strip()) > 1]
+    if not terms:
+        terms = [q]
+
+    matched = []
+    for tx in transactions:
+        searchable = " ".join([
+            str(tx.get("item") or ""),
+            str(tx.get("category") or ""),
+            str(tx.get("notes") or ""),
+        ]).lower()
+        if all(term in searchable for term in terms):
+            matched.append(tx)
+    return matched
+
 
 class GoogleSheetsService:
     def __init__(self):
@@ -144,11 +178,11 @@ class GoogleSheetsService:
                     rows_data.append([
                         now_str,
                         itm.date,
-                        itm.item,
+                        sanitize_spreadsheet_cell(itm.item),
                         itm.category,
                         itm.amount,
-                        itm.notes or "",
-                        raw_text,
+                        sanitize_spreadsheet_cell(itm.notes or ""),
+                        safe_raw,
                         sender_number
                     ])
                     assigned_rows.append(start_row + idx)
@@ -278,7 +312,8 @@ class GoogleSheetsService:
         self,
         period: str = "today",
         target_date: Optional[str] = None,
-        category: Optional[str] = None
+        category: Optional[str] = None,
+        target_month: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Mengambil data rekap/laporan harian atau bulanan dari Google Sheets."""
         if settings.google_sheet_webhook_url:
@@ -287,6 +322,7 @@ class GoogleSheetsService:
                     "action": "REPORT",
                     "period": period,
                     "target_date": target_date,
+                    "target_month": target_month,
                     "category": category
                 })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
@@ -343,7 +379,7 @@ class GoogleSheetsService:
             "amount": amount,
             "total_expense": None,
             "surplus": None,
-            "target_tabungan": settings.default_savings_target
+            "target_tabungan": getattr(settings, "default_savings_target", 3_000_000)
         }
 
     async def search_history(
@@ -360,6 +396,7 @@ class GoogleSheetsService:
         """
         if settings.google_sheet_webhook_url:
             try:
+                fetch_limit = max(limit, 500) if query else limit
                 payload = _with_webhook_secret({
                     "action": "SEARCH",
                     "query": query or "",
@@ -367,13 +404,22 @@ class GoogleSheetsService:
                     "start_date": start_date,
                     "end_date": end_date,
                     "category": category,
-                    "limit": limit
+                    "limit": fetch_limit
                 })
                 async with httpx.AsyncClient(timeout=SHEETS_TIMEOUT, follow_redirects=True) as client:
                     resp = await client.post(settings.google_sheet_webhook_url, json=payload)
                     if resp.status_code in [200, 201]:
                         data = resp.json()
                         if data.get("status") == "success":
+                            if query:
+                                all_txs = filter_transactions_by_query(
+                                    data.get("transactions", []),
+                                    query
+                                )
+                                data["total_count"] = len(all_txs)
+                                data["total_amount"] = sum(int(t.get("amount") or 0) for t in all_txs)
+                                data["transactions"] = all_txs[:limit]
+                                data["count"] = len(data["transactions"])
                             logger.info(
                                 f"Berhasil search_history: cat='{category}' range={start_date}..{end_date} "
                                 f"query='{query}' -> {data.get('count', 0)}/{data.get('total_count', data.get('count', 0))} transaksi"
